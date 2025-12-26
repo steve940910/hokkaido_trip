@@ -1,0 +1,648 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>北海道跨年自駕10天9夜行程規劃</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chart.js -->
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    
+    <!-- Chosen Palette: Winter Warmth (Ice Blue, Slate, Warm Amber) -->
+    <!-- Application Structure Plan: 
+         1. Hero Section: Trip overview and emotional hook.
+         2. Safety Dashboard: Critical warnings (Driving/New Year) placed prominently.
+         3. Interactive Itinerary: A split-view design (Day Selector vs. Day Details) allowing users to traverse the 10-day journey without scrolling endlessly. This includes dynamic content updating.
+         4. Analytics Section: Visualizing the "Driving vs. Activity" balance to help the user prepare mentally for long travel days.
+         5. Logistics Hub: Searchable MapCode tool and Accommodation summary.
+         Why: The report is dense with temporal data and warnings. A linear read is overwhelming. The interactive tab structure allows focus on specific days, while the analytics help manage fatigue expectations.
+    -->
+    
+    <!-- Visualization & Content Choices:
+         1. Daily Driving Load (Chart.js Bar): 
+            - Goal: Compare driving intensity across days.
+            - Viz: Bar chart showing estimated driving hours per day.
+            - Interaction: Hover to see details.
+            - Justification: Snow driving is tiring; users need to identify "heavy" days (Day 3, Day 6) to rest properly.
+         2. MapCode Finder (JS Search):
+            - Goal: Organize location data.
+            - Viz: Filterable HTML Table.
+            - Interaction: Real-time search.
+            - Justification: Quick access to navigation codes is essential on the road.
+         3. Dynamic Day View (DOM Manipulation):
+            - Goal: Inform specific daily plans.
+            - Viz: Styled Timeline cards.
+            - Interaction: Click tabs to switch days.
+            - Justification: Reduces cognitive load compared to a 10-page document.
+    -->
+    
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&display=swap');
+        
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background-color: #f8fafc; /* Slate 50 */
+            color: #1e293b; /* Slate 800 */
+        }
+
+        .chart-container {
+            position: relative;
+            width: 100%;
+            max-width: 800px; /* Tailwind max-w-3xl approx */
+            margin-left: auto;
+            margin-right: auto;
+            height: 350px;
+            max-height: 400px;
+        }
+
+        .active-tab {
+            background-color: #3b82f6; /* Blue 500 */
+            color: white;
+            border-left: 4px solid #1e3a8a; /* Blue 900 */
+        }
+
+        .inactive-tab {
+            background-color: white;
+            color: #64748b; /* Slate 500 */
+            border-left: 4px solid transparent;
+        }
+        
+        .inactive-tab:hover {
+            background-color: #eff6ff; /* Blue 50 */
+        }
+
+        /* Custom Scrollbar for the day list */
+        .custom-scroll::-webkit-scrollbar {
+            width: 6px;
+        }
+        .custom-scroll::-webkit-scrollbar-track {
+            background: #f1f1f1; 
+        }
+        .custom-scroll::-webkit-scrollbar-thumb {
+            background: #cbd5e1; 
+            border-radius: 3px;
+        }
+        .custom-scroll::-webkit-scrollbar-thumb:hover {
+            background: #94a3b8; 
+        }
+    </style>
+</head>
+<body class="flex flex-col min-h-screen">
+
+    <!-- Navigation -->
+    <nav class="bg-slate-900 text-white shadow-lg sticky top-0 z-50">
+        <div class="container mx-auto px-4 py-3 flex justify-between items-center">
+            <div class="font-bold text-xl tracking-wide">❄️ 北海道冬之旅</div>
+            <div class="hidden md:flex space-x-6 text-sm">
+                <a href="#overview" class="hover:text-blue-300 transition">總覽</a>
+                <a href="#safety" class="hover:text-amber-300 transition">安全須知</a>
+                <a href="#itinerary" class="hover:text-blue-300 transition">每日行程</a>
+                <a href="#analytics" class="hover:text-blue-300 transition">駕駛分析</a>
+                <a href="#mapcodes" class="hover:text-blue-300 transition">MapCodes</a>
+            </div>
+            <!-- Mobile Menu Button (Simple implementation) -->
+            <button id="mobile-menu-btn" class="md:hidden text-white focus:outline-none">
+                ☰
+            </button>
+        </div>
+        <!-- Mobile Menu Dropdown -->
+        <div id="mobile-menu" class="hidden md:hidden bg-slate-800 px-4 py-2">
+            <a href="#overview" class="block py-2 hover:text-blue-300">總覽</a>
+            <a href="#safety" class="block py-2 hover:text-amber-300">安全須知</a>
+            <a href="#itinerary" class="block py-2 hover:text-blue-300">每日行程</a>
+            <a href="#analytics" class="block py-2 hover:text-blue-300">駕駛分析</a>
+            <a href="#mapcodes" class="block py-2 hover:text-blue-300">MapCodes</a>
+        </div>
+    </nav>
+
+    <!-- Hero Section -->
+    <header id="overview" class="bg-gradient-to-r from-slate-800 to-blue-900 text-white py-12">
+        <div class="container mx-auto px-4 text-center">
+            <h1 class="text-3xl md:text-5xl font-bold mb-4">北海道 10天9夜 跨年自駕遊</h1>
+            <p class="text-blue-200 text-lg mb-8">洞爺湖 ➔ 旭川 ➔ 美瑛 ➔ 小樽 ➔ 札幌</p>
+            
+            <div class="grid grid-cols-2 md:grid-cols-4 gap-4 max-w-4xl mx-auto">
+                <div class="bg-white/10 backdrop-blur-sm p-4 rounded-lg">
+                    <div class="text-2xl font-bold text-amber-400">12/30</div>
+                    <div class="text-sm opacity-80">出發日期</div>
+                </div>
+                <div class="bg-white/10 backdrop-blur-sm p-4 rounded-lg">
+                    <div class="text-2xl font-bold text-amber-400">1/8</div>
+                    <div class="text-sm opacity-80">回程日期</div>
+                </div>
+                <div class="bg-white/10 backdrop-blur-sm p-4 rounded-lg">
+                    <div class="text-2xl font-bold text-amber-400">~800km</div>
+                    <div class="text-sm opacity-80">預計里程</div>
+                </div>
+                <div class="bg-white/10 backdrop-blur-sm p-4 rounded-lg">
+                    <div class="text-2xl font-bold text-amber-400">❄️❄️❄️</div>
+                    <div class="text-sm opacity-80">雪地駕駛</div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <main class="flex-grow container mx-auto px-4 py-8 space-y-16">
+
+        <!-- Safety Section -->
+        <section id="safety" class="bg-white rounded-xl shadow-md p-6 border-l-8 border-amber-500">
+            <h2 class="text-2xl font-bold text-slate-800 mb-2 flex items-center">
+                <span class="text-3xl mr-2">⚠️</span> 重要行前提醒
+            </h2>
+            <p class="text-slate-600 mb-6">冬季北海道自駕與跨年旅遊的特殊注意事項，請務必詳讀以確保安全。</p>
+            
+            <div class="grid md:grid-cols-2 gap-6">
+                <!-- Card 1 -->
+                <div class="bg-amber-50 rounded-lg p-5">
+                    <h3 class="font-bold text-amber-800 text-lg mb-2">🚗 雪地駕駛風險</h3>
+                    <ul class="list-disc pl-5 space-y-2 text-slate-700 text-sm">
+                        <li><strong>天黑極早：</strong>下午 4:00 後視線不佳，避免長途夜駕。</li>
+                        <li><strong>路面結冰：</strong>橋樑、隧道口、紅綠燈前最易打滑。</li>
+                        <li><strong>車距控制：</strong>請保持一般車距的 3 倍以上。即使是當地人開車也很慢。</li>
+                    </ul>
+                </div>
+                <!-- Card 2 -->
+                <div class="bg-blue-50 rounded-lg p-5">
+                    <h3 class="font-bold text-blue-800 text-lg mb-2">🎍 跨年營業狀況</h3>
+                    <ul class="list-disc pl-5 space-y-2 text-slate-700 text-sm">
+                        <li><strong>1月1日全休：</strong>大部分餐廳、百貨休息。午晚餐建議在酒店解決。</li>
+                        <li><strong>初賣 (1/2-1/3)：</strong>營業時間可能縮短。</li>
+                        <li><strong>備案建議：</strong>提前查詢連鎖店（如麥當勞、すき家）或便利店位置。</li>
+                    </ul>
+                </div>
+            </div>
+        </section>
+
+        <!-- Interactive Itinerary -->
+        <section id="itinerary">
+            <div class="mb-6">
+                <h2 class="text-2xl font-bold text-slate-800">🗓️ 每日行程詳情</h2>
+                <p class="text-slate-500">點擊左側日期查看當日詳細安排。</p>
+            </div>
+
+            <div class="flex flex-col md:flex-row bg-white rounded-xl shadow-lg overflow-hidden min-h-[600px]">
+                <!-- Sidebar: Day Selector -->
+                <div class="w-full md:w-1/4 bg-slate-50 border-r border-slate-200 overflow-y-auto custom-scroll h-64 md:h-auto">
+                    <div id="day-list" class="flex flex-col">
+                        <!-- Javascript will populate this -->
+                    </div>
+                </div>
+
+                <!-- Main Content: Day Details -->
+                <div class="w-full md:w-3/4 p-6 md:p-8 bg-white relative">
+                    <div id="day-content">
+                        <!-- Javascript will populate this -->
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- Driving Analytics -->
+        <section id="analytics" class="bg-white rounded-xl shadow-md p-6">
+            <div class="mb-6">
+                <h2 class="text-2xl font-bold text-slate-800">📊 駕駛負荷分析</h2>
+                <p class="text-slate-600">
+                    此圖表顯示每日預估的「純駕駛時間」與「活動時間」。
+                    <br>
+                    <span class="text-sm text-amber-600 font-semibold">注意 Day 3 (移動日) 和 Day 6 (移動日)，避免安排過多額外行程。</span>
+                </p>
+            </div>
+            
+            <div class="chart-container">
+                <canvas id="drivingChart"></canvas>
+            </div>
+        </section>
+
+        <!-- MapCodes -->
+        <section id="mapcodes" class="bg-white rounded-xl shadow-md p-6">
+            <div class="flex flex-col md:flex-row justify-between items-center mb-6">
+                <div>
+                    <h2 class="text-2xl font-bold text-slate-800">📍 導航 MapCode 列表</h2>
+                    <p class="text-slate-500 text-sm">輸入導航機最準確的方式。</p>
+                </div>
+                <input type="text" id="mapcode-search" placeholder="搜尋地點..." class="mt-4 md:mt-0 px-4 py-2 border rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 w-full md:w-64">
+            </div>
+
+            <div class="overflow-x-auto">
+                <table class="w-full text-left border-collapse">
+                    <thead>
+                        <tr class="bg-slate-100 text-slate-600 text-sm uppercase tracking-wider">
+                            <th class="p-4 rounded-tl-lg">地點名稱</th>
+                            <th class="p-4">區域</th>
+                            <th class="p-4 rounded-tr-lg text-right">MapCode</th>
+                        </tr>
+                    </thead>
+                    <tbody id="mapcode-table-body" class="text-slate-700 divide-y divide-slate-100">
+                        <!-- JS populated -->
+                    </tbody>
+                </table>
+            </div>
+        </section>
+
+    </main>
+
+    <footer class="bg-slate-900 text-slate-400 py-8 text-center text-sm">
+        <p>© 2025 北海道自駕規劃助手 | 祝旅途平安愉快</p>
+        <p class="mt-2">記得攜帶國際駕照與日文譯本</p>
+    </footer>
+
+    <!-- JavaScript Logic -->
+    <script>
+        // Data Store
+        const itineraryData = [
+            {
+                day: 1,
+                date: "12/30 (一)",
+                title: "抵達與取車",
+                route: "新千歲 ➔ 室蘭",
+                summary: "降落新千歲，取車後直奔東室蘭住宿。",
+                schedule: [
+                    { time: "15:15", event: "🛬 降落新千歲機場 (CTS)", note: "入境、提領行李" },
+                    { time: "16:00", event: "🏪 機場便利店補給", note: "買飯糰飲料備用，防餐廳太早關" },
+                    { time: "17:00", event: "🚗 租車手續", note: "檢查雪胎、雨刷" },
+                    { time: "17:30", event: "💨 出發前往東室蘭", note: "自駕約 1 小時 15 分" },
+                    { time: "19:00", event: "🏨 抵達多美迎酒店", note: "Dormy Inn Higashi-Muroran" },
+                    { time: "19:30", event: "🍜 晚餐", note: "附近居酒屋或酒店免費夜鳴拉麵" }
+                ],
+                stay: "東室蘭多美迎天然溫泉酒店",
+                driveHours: 1.5,
+                activityHours: 2, // Airport/Food
+                color: "bg-blue-100"
+            },
+            {
+                day: 2,
+                date: "12/31 (二)",
+                title: "洞爺湖與跨年",
+                route: "室蘭 ➔ 洞爺湖 ➔ 留壽都(慎選)",
+                summary: "遊覽洞爺湖，晚上跨年。注意夜間山路風險。",
+                schedule: [
+                    { time: "09:00", event: "🚗 出發洞爺湖", note: "約 50 分鐘車程" },
+                    { time: "10:00", event: "🐻 有珠山纜車 & 熊牧場", note: "昭和新山旁" },
+                    { time: "12:30", event: "🍽️ 午餐", note: "洞爺湖溫泉街 (建議預約望羊蹄)" },
+                    { time: "14:00", event: "🚣 橡膠皮艇體驗", note: "注意保暖，確認乾式防寒衣" },
+                    { time: "15:30", event: "🏨 萬世閣酒店 Check-in", note: "享受溫泉" },
+                    { time: "18:00", event: "🍽️ 酒店自助晚餐", note: "已預約" },
+                    { time: "23:00", event: "🎆 倒數活動", note: "留壽都煙火 (注意夜間山路危險) 或 酒店倒數" }
+                ],
+                stay: "洞爺湖萬世閣酒店",
+                driveHours: 2.0, // Muroran to Toya + potential Rusutsu
+                activityHours: 6,
+                color: "bg-indigo-100"
+            },
+            {
+                day: 3,
+                date: "1/1 (三)",
+                title: "元旦大移動",
+                route: "洞爺湖 ➔ 旭川",
+                summary: "元旦長途移動日。午餐在休息站解決。",
+                schedule: [
+                    { time: "11:00", event: "👋 退房", note: "" },
+                    { time: "11:30", event: "🍽️ 簡易午餐", note: "元旦很多店沒開，可能需吃便利店" },
+                    { time: "13:00", event: "🚗 長途駕駛往旭川", note: "約 3 - 3.5 小時 (高速公路)" },
+                    { time: "14:30", event: "🍦 砂川 Highway Oasis", note: "中途休息、買北菓樓" },
+                    { time: "16:30", event: "🏨 抵達旭川", note: "入住酒店" },
+                    { time: "18:00", event: "🍽️ 晚餐", note: "酒店內用餐最安全" }
+                ],
+                stay: "旭川市內酒店",
+                driveHours: 3.5,
+                activityHours: 1, // Stop at Oasis
+                color: "bg-purple-100"
+            },
+            {
+                day: 4,
+                date: "2/1 (四)",
+                title: "旭川動物園",
+                route: "旭川一日遊",
+                summary: "必看企鵝散步，逛新年初賣。",
+                schedule: [
+                    { time: "10:30", event: "🐧 旭山動物園", note: "開門前抵達排隊" },
+                    { time: "11:00", event: "📷 企鵝散步 (第一場)", note: "冬季限定重頭戲" },
+                    { time: "13:00", event: "🍜 午餐", note: "旭川拉麵村或園內食堂" },
+                    { time: "16:00", event: "🛍️ 超市/商場逛街", note: "Aeon Mall 旭川西，看福袋" },
+                    { time: "18:00", event: "🥩 晚餐", note: "成吉思汗烤肉 (大黑屋) 或 湯咖哩" }
+                ],
+                stay: "旭川市內酒店",
+                driveHours: 1.0, // Local driving
+                activityHours: 6,
+                color: "bg-teal-100"
+            },
+            {
+                day: 5,
+                date: "3/1 (五)",
+                title: "美瑛夢幻雪景",
+                route: "旭川 ➔ 美瑛 ➔ 白金溫泉",
+                summary: "探訪網紅樹與青池點燈。",
+                schedule: [
+                    { time: "10:00", event: "🚗 出發前往美瑛", note: "車程約 1 小時" },
+                    { time: "10:40", event: "🌲 拼布之路", note: "肯與瑪麗之樹 / 七星之樹" },
+                    { time: "11:30", event: "🎄 聖誕樹", note: "禁止進入農地，路邊拍照" },
+                    { time: "12:30", event: "☕ 午餐", note: "美瑛選果或市區咖啡廳" },
+                    { time: "15:00", event: "🏨 湯元白金溫泉 Check-in", note: "先登記入住" },
+                    { time: "16:30", event: "💡 青池點燈 & 白鬚瀑布", note: "天黑後前往最美" }
+                ],
+                stay: "湯元白金溫泉酒店",
+                driveHours: 1.5,
+                activityHours: 4,
+                color: "bg-cyan-100"
+            },
+            {
+                day: 6,
+                date: "4/1 (六)",
+                title: "小樽浪漫遊",
+                route: "美瑛 ➔ 小樽",
+                summary: "長途移動到海港城市，享受海鮮與運河夜景。",
+                schedule: [
+                    { time: "10:00", event: "🚗 退房出發", note: "長途移動約 3 小時" },
+                    { time: "13:30", event: "🦀 午餐：三角市場", note: "滝波食堂海鮮丼 (下午3-4點關門)" },
+                    { time: "15:00", event: "🚶 小樽運河散步", note: "傍晚藍調時刻" },
+                    { time: "16:30", event: "🚠 天狗山纜車", note: "《First Love》夜景" },
+                    { time: "19:00", event: "🍣 晚餐", note: "壽司通或出拔小路" }
+                ],
+                stay: "小樽市內酒店",
+                driveHours: 3.0,
+                activityHours: 4,
+                color: "bg-sky-100"
+            },
+            {
+                day: 7,
+                date: "5/1 (日)",
+                title: "甜點與札幌",
+                route: "小樽 ➔ 札幌",
+                summary: "逛堺町通吃甜點，下午抵達札幌還車。",
+                schedule: [
+                    { time: "10:00", event: "🍰 堺町通商店街", note: "六花亭、北菓樓、LeTAO、音樂盒堂" },
+                    { time: "13:00", event: "🚗 前往札幌", note: "約 45 分鐘" },
+                    { time: "14:30", event: "🏨 札幌 Check-in", note: "建議傍晚還車" },
+                    { time: "16:00", event: "🏙️ 市區觀光", note: "北海道大學 或 白色戀人公園" },
+                    { time: "18:00", event: "🍛 晚餐：湯咖哩", note: "Suage+, GARAKU, 或 Samurai" },
+                    { time: "20:00", event: "🛍️ 狸小路商店街", note: "藥妝補貨" }
+                ],
+                stay: "札幌市內酒店",
+                driveHours: 1.0,
+                activityHours: 6,
+                color: "bg-blue-200"
+            },
+            {
+                day: 8,
+                date: "6/1 (一)",
+                title: "札幌市區漫遊",
+                route: "札幌一日遊 (地鐵/步行)",
+                summary: "初詣體驗，電視塔與夜景。",
+                schedule: [
+                    { time: "09:30", event: "⛩️ 北海道神宮", note: "感受新年氣氛" },
+                    { time: "12:00", event: "🐟 午餐：二條市場", note: "或札幌站美食街" },
+                    { time: "14:00", event: "🗼 札幌電視塔 & 大通公園", note: "" },
+                    { time: "15:30", event: "🛍️ 購物時間", note: "札幌站 Daimaru, PARCO" },
+                    { time: "18:00", event: "🦀 晚餐：螃蟹/海鮮", note: "難陀吃到飽 或 螃蟹本家 (需預約)" },
+                    { time: "20:00", event: "🌃 JR Tower T38", note: "38樓展望台看夜景" }
+                ],
+                stay: "札幌市內酒店",
+                driveHours: 0,
+                activityHours: 8,
+                color: "bg-blue-300"
+            },
+            {
+                day: 9,
+                date: "7/1 (二)",
+                title: "最後衝刺",
+                route: "札幌自由活動",
+                summary: "Outlet 購物或景點遊覽，最後的成吉思汗烤肉。",
+                schedule: [
+                    { time: "Morning", event: "😴 睡飽 / 自由活動", note: "" },
+                    { time: "Option", event: "🛍️ 三井 Outlet Park", note: "需搭巴士或開車" },
+                    { time: "Option", event: "🐑 羊之丘展望台", note: "克拉克博士像" },
+                    { time: "Lunch", event: "🍣 根室花丸迴轉壽司", note: "建議去 miredo 店" },
+                    { time: "Dinner", event: "🥩 晚餐：薄野成吉思汗", note: "體驗不夜城氣氛" }
+                ],
+                stay: "札幌市內酒店",
+                driveHours: 0,
+                activityHours: 6,
+                color: "bg-blue-400"
+            },
+            {
+                day: 10,
+                date: "8/1 (三)",
+                title: "機場最後巡禮",
+                route: "札幌 ➔ 新千歲機場 ➔ ✈️",
+                summary: "提前到機場大逛特逛，帶著滿足回家。",
+                schedule: [
+                    { time: "09:00", event: "🚆 前往機場", note: "JR Airport 號 (約40分)" },
+                    { time: "10:00", event: "📍 抵達新千歲機場", note: "預留充足時間逛街" },
+                    { time: "10:30", event: "🎁 機場購物 (2F)", note: "薯條三兄弟、LeTAO、Kinotoya" },
+                    { time: "12:00", event: "🍜 拉麵道場 (3F)", note: "最後一碗拉麵" },
+                    { time: "13:00", event: "🧸 聯絡通道 (3F)", note: "多啦A夢、Hello Kitty 樂園" },
+                    { time: "14:30", event: "🛂 辦理出境", note: "國際線" },
+                    { time: "16:00", event: "🛫 起飛", note: "回溫暖的家" }
+                ],
+                stay: "溫暖的家",
+                driveHours: 0,
+                activityHours: 4,
+                color: "bg-slate-300"
+            }
+        ];
+
+        const mapCodes = [
+            { name: "昭和新山/熊牧場", area: "洞爺湖", code: "321 433 318*55" },
+            { name: "旭山動物園", area: "旭川", code: "79 358 845*36" },
+            { name: "美瑛聖誕樹", area: "美瑛", code: "349 788 146*82" },
+            { name: "白金青池", area: "美瑛", code: "349 568 888*00" },
+            { name: "小樽運河", area: "小樽", code: "493 690 413*55" },
+            { name: "新千歲機場", area: "千歲", code: "113 741 385*56" },
+            { name: "肯與瑪麗之樹", area: "美瑛", code: "389 071 727*77" },
+            { name: "七星之樹", area: "美瑛", code: "389 157 129*41" },
+            { name: "望羊蹄餐廳", area: "洞爺湖", code: "321 519 402*12" },
+            { name: "砂川 Highway Oasis", area: "砂川", code: "179 487 754*66" },
+        ];
+
+        // Initialization
+        document.addEventListener('DOMContentLoaded', () => {
+            renderDayList();
+            renderDayContent(0); // Default to Day 1
+            initCharts();
+            renderMapCodes(mapCodes);
+            setupMobileMenu();
+            setupSearch();
+        });
+
+        // 1. Render Day List Sidebar
+        function renderDayList() {
+            const listContainer = document.getElementById('day-list');
+            itineraryData.forEach((data, index) => {
+                const btn = document.createElement('button');
+                btn.className = `p-4 text-left transition-all duration-200 border-b border-slate-100 focus:outline-none ${index === 0 ? 'active-tab' : 'inactive-tab'}`;
+                btn.innerHTML = `
+                    <div class="font-bold text-sm">${data.date}</div>
+                    <div class="text-xs truncate mt-1">${data.title}</div>
+                `;
+                btn.onclick = () => {
+                    document.querySelectorAll('#day-list button').forEach(b => {
+                        b.className = b.className.replace('active-tab', 'inactive-tab');
+                    });
+                    btn.className = btn.className.replace('inactive-tab', 'active-tab');
+                    renderDayContent(index);
+                };
+                listContainer.appendChild(btn);
+            });
+        }
+
+        // 2. Render Day Content
+        function renderDayContent(index) {
+            const data = itineraryData[index];
+            const content = document.getElementById('day-content');
+            
+            // Generate Timeline HTML
+            const timelineHTML = data.schedule.map((item, i) => `
+                <div class="relative pl-8 pb-8 border-l-2 border-blue-200 last:border-l-0 last:pb-0">
+                    <div class="absolute -left-[9px] top-0 w-4 h-4 bg-blue-500 rounded-full border-4 border-white"></div>
+                    <div class="mb-1 text-sm font-bold text-blue-600">${item.time}</div>
+                    <h4 class="text-base font-semibold text-slate-800">${item.event}</h4>
+                    ${item.note ? `<p class="text-sm text-slate-500 mt-1">${item.note}</p>` : ''}
+                </div>
+            `).join('');
+
+            content.innerHTML = `
+                <div class="animate-fade-in">
+                    <div class="flex flex-col md:flex-row justify-between items-start md:items-center mb-6 pb-4 border-b border-slate-100">
+                        <div>
+                            <h3 class="text-3xl font-bold text-slate-800">${data.title}</h3>
+                            <div class="text-slate-500 mt-1 flex items-center space-x-2">
+                                <span>📅 ${data.date}</span>
+                                <span>•</span>
+                                <span>🚗 ${data.route}</span>
+                            </div>
+                        </div>
+                        <div class="mt-4 md:mt-0 px-4 py-2 bg-slate-100 rounded-lg text-sm font-medium text-slate-600">
+                            🏨 住宿：${data.stay}
+                        </div>
+                    </div>
+
+                    <div class="bg-blue-50 p-4 rounded-lg mb-8 text-blue-800 text-sm leading-relaxed border border-blue-100">
+                        💡 <strong>當日重點：</strong>${data.summary}
+                    </div>
+
+                    <div class="mt-4">
+                        ${timelineHTML}
+                    </div>
+                </div>
+            `;
+            
+            // Add simple fade animation class logic if needed, simplified here
+            content.style.opacity = 0;
+            setTimeout(() => {
+                content.style.transition = 'opacity 0.3s ease-in-out';
+                content.style.opacity = 1;
+            }, 10);
+        }
+
+        // 3. Charts
+        function initCharts() {
+            const ctx = document.getElementById('drivingChart').getContext('2d');
+            
+            new Chart(ctx, {
+                type: 'bar',
+                data: {
+                    labels: itineraryData.map(d => `Day ${d.day}`),
+                    datasets: [
+                        {
+                            label: '駕駛時間 (小時)',
+                            data: itineraryData.map(d => d.driveHours),
+                            backgroundColor: '#3b82f6', // blue-500
+                            borderRadius: 4,
+                            stack: 'Stack 0',
+                        },
+                        {
+                            label: '活動/觀光時間 (小時)',
+                            data: itineraryData.map(d => d.activityHours),
+                            backgroundColor: '#94a3b8', // slate-400
+                            borderRadius: 4,
+                            stack: 'Stack 0',
+                        }
+                    ]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    scales: {
+                        x: {
+                            grid: { display: false }
+                        },
+                        y: {
+                            beginAtZero: true,
+                            title: {
+                                display: true,
+                                text: '小時'
+                            },
+                            stacked: true
+                        }
+                    },
+                    plugins: {
+                        legend: {
+                            position: 'bottom'
+                        },
+                        tooltip: {
+                            callbacks: {
+                                title: (items) => {
+                                    const idx = items[0].dataIndex;
+                                    return `${itineraryData[idx].date} - ${itineraryData[idx].title}`;
+                                }
+                            }
+                        }
+                    }
+                }
+            });
+        }
+
+        // 4. MapCodes
+        function renderMapCodes(data) {
+            const tbody = document.getElementById('mapcode-table-body');
+            tbody.innerHTML = data.map(item => `
+                <tr class="hover:bg-slate-50 transition-colors">
+                    <td class="p-4 font-medium text-slate-800">${item.name}</td>
+                    <td class="p-4 text-slate-500">
+                        <span class="bg-slate-200 text-slate-700 px-2 py-1 rounded text-xs">${item.area}</span>
+                    </td>
+                    <td class="p-4 text-right font-mono text-blue-600 font-bold select-all cursor-pointer" onclick="copyToClipboard('${item.code}')" title="點擊複製">${item.code}</td>
+                </tr>
+            `).join('');
+        }
+
+        // 5. Search
+        function setupSearch() {
+            const input = document.getElementById('mapcode-search');
+            input.addEventListener('input', (e) => {
+                const term = e.target.value.toLowerCase();
+                const filtered = mapCodes.filter(item => 
+                    item.name.toLowerCase().includes(term) || 
+                    item.area.toLowerCase().includes(term)
+                );
+                renderMapCodes(filtered);
+            });
+        }
+
+        // Utils
+        function copyToClipboard(text) {
+            // Using execCommand for broader compatibility in restricted environments if navigator is blocked
+            const el = document.createElement('textarea');
+            el.value = text;
+            document.body.appendChild(el);
+            el.select();
+            document.execCommand('copy');
+            document.body.removeChild(el);
+            
+            // Visual feedback (optional)
+            alert(`已複製 MapCode: ${text}`);
+        }
+
+        function setupMobileMenu() {
+            const btn = document.getElementById('mobile-menu-btn');
+            const menu = document.getElementById('mobile-menu');
+            btn.addEventListener('click', () => {
+                menu.classList.toggle('hidden');
+            });
+        }
+    </script>
+</body>
+</html>
